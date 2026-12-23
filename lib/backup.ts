@@ -3,39 +3,11 @@ import 'server-only'
 import { BACKUP_KEEP_COUNT, backupFileName, backupsToDelete, isBackupFileName } from '@/lib/backup-schedule'
 import { createBackupStorage, type createClient } from '@/lib/supabase/server'
 
-export const BACKUP_TABLES = [
-  'accounts',
-  'assets',
-  'transactions',
-  'balances',
-  'monthly_budgets',
-  'account_monthly_snapshots',
-  'financial_plan_settings',
-  'net_worth_items',
-  'net_worth_snapshots',
-  'portfolio_snapshots',
-  'household_settings',
-  'household_goals',
-  'children',
-  'child_accounts',
-  'child_gift_deposits',
-  'child_account_monthly_snapshots',
-] as const
+import { collectBackup } from './backup-collect'
+
+export { BACKUP_TABLES, collectBackup } from './backup-collect'
 
 type Client = ReturnType<typeof createClient>
-
-/** 설정 화면의 '전체 백업 다운로드'와 같은 형식(invest-dashboard-backup v1)의 백업을 만든다. */
-export async function collectBackup(supabase: Client, userId: string) {
-  const results = await Promise.all(BACKUP_TABLES.map(table => supabase.from(table).select('*').eq('user_id', userId).throwOnError()))
-  const tables: Record<string, unknown[]> = {}
-  BACKUP_TABLES.forEach((table, index) => { tables[table] = results[index].data ?? [] })
-  return {
-    format: 'invest-dashboard-backup',
-    version: 1,
-    generated_at: new Date().toISOString(),
-    tables,
-  }
-}
 
 export interface StoredBackup {
   name: string
@@ -72,7 +44,7 @@ export async function storeBackup(supabase: Client, userId: string, now = new Da
     const removed = await storage.from(bucket).remove(stale)
     if (removed.error) throw new Error(`오래된 백업을 정리하지 못했습니다: ${removed.error.message}`)
   }
-  return { name, bytes: body.length, deleted: stale }
+  return { name, bytes: Buffer.byteLength(body), deleted: stale }
 }
 
 /** 저장된 백업 목록(최신 먼저). 버킷이 아직 없으면 빈 목록. */

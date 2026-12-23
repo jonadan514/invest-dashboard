@@ -6,7 +6,7 @@ export async function GET() {
   const { supabase, userId } = await getHouseholdContext()
   const payload = await collectBackup(supabase, userId)
   const date = new Date().toISOString().slice(0, 10)
-  return new NextResponse(JSON.stringify(payload, null, 2), {
+  return new NextResponse(JSON.stringify(payload), {
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Content-Disposition': `attachment; filename="invest-dashboard-backup-${date}.json"`,
